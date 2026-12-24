@@ -14,6 +14,9 @@ interface SmartNotesDao {
     @Query("SELECT * FROM notes WHERE id = :id LIMIT 1")
     suspend fun getNote(id: String): NoteEntity?
 
+    @Query("SELECT * FROM notes WHERE pinned = 1 AND archived = 0 ORDER BY updatedAt DESC LIMIT 1")
+    suspend fun getPinnedNote(): NoteEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveNote(note: NoteEntity)
 
@@ -31,6 +34,9 @@ interface SmartNotesDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveTask(task: TaskEntity)
+
+    @Query("SELECT * FROM tasks WHERE isDone = 0 ORDER BY dueAt IS NULL, dueAt ASC, priority DESC LIMIT 5")
+    suspend fun getUpcomingTasks(): List<TaskEntity>
 
     @Query("DELETE FROM tasks WHERE id = :id")
     suspend fun deleteTask(id: String)
