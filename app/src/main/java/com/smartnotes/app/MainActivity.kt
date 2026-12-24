@@ -14,7 +14,6 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -27,6 +26,7 @@ import com.smartnotes.app.data.NoteEntity
 import com.smartnotes.app.data.TaskEntity
 import com.smartnotes.app.data.HabitEntity
 import com.smartnotes.app.data.HabitCheckInEntity
+import com.smartnotes.app.data.FocusSessionEntity
 import androidx.compose.ui.Modifier
 import androidx.compose.animation.animateContentSize
 import java.util.Calendar
@@ -71,8 +71,18 @@ fun SmartNotesApp(dao: SmartNotesDao) {
     LaunchedEffect(running) {
         while (running && seconds > 0) {
             delay(1000)
-            seconds--
-            if (seconds == 0) running = false
+            if (seconds == 1) {
+                seconds = 0
+                dao.saveFocusSession(FocusSessionEntity(
+                    id = UUID.randomUUID().toString(),
+                    startedAt = System.currentTimeMillis() - 25L * 60L * 1000L,
+                    durationMinutes = 25,
+                    completed = true
+                ))
+                running = false
+            } else {
+                seconds--
+            }
         }
     }
 
