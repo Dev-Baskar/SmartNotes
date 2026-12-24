@@ -42,7 +42,8 @@ private val Muted = Color(0xFFAAA4BE)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val database = Room.databaseBuilder(applicationContext, SmartNotesDatabase::class.java, "smartnotes.db")\n            .addMigrations(MIGRATION_1_2).build()
+        val database = Room.databaseBuilder(applicationContext, SmartNotesDatabase::class.java, "smartnotes.db")
+            .addMigrations(MIGRATION_1_2).build()
         setContent { SmartNotesApp(database.smartNotesDao()) }
     }
 }
