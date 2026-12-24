@@ -3,6 +3,7 @@ package com.smartnotes.app.widget
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.appwidget.GlanceAppWidget
@@ -16,30 +17,31 @@ import androidx.glance.layout.padding
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
-import androidx.compose.ui.unit.dp
+import androidx.room.Room
+import com.smartnotes.app.data.NoteEntity
+import com.smartnotes.app.data.SmartNotesDatabase
 
 class NoteWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideContent {
-            NoteWidgetContent()
-        }
+        val db = Room.databaseBuilder(context, SmartNotesDatabase::class.java, "smartnotes.db").build()
+        val note = db.smartNotesDao().getPinnedNote()
+        provideContent { NoteWidgetContent(note) }
     }
 }
 
 @Composable
-private fun NoteWidgetContent() {
+private fun NoteWidgetContent(note: NoteEntity?) {
+    val ink = ColorProvider(Color(0xFF382B12))
     Column(
-        modifier = GlanceModifier
-            .fillMaxSize()
+        modifier = GlanceModifier.fillMaxSize()
             .background(ColorProvider(Color(0xFFFFE9A8)))
             .padding(14.dp),
         verticalAlignment = Alignment.Vertical.Top
     ) {
-        Text("Pinned note", style = TextStyle(color = ColorProvider(Color(0xFF382B12))))
-        Text(
-            "Tap to open SmartNotes and edit this note.",
-            style = TextStyle(color = ColorProvider(Color(0xFF382B12)))
-        )
+        Text(if (note == null) "Pinned note" else note.title.ifBlank { "Untitled note" },
+            style = TextStyle(color = ink))
+        Text(note?.content?.take(180) ?: "Pin a note in SmartNotes to see it here.",
+            style = TextStyle(color = ink))
     }
 }
 
