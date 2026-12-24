@@ -29,6 +29,7 @@ import com.smartnotes.app.data.HabitCheckInEntity
 import com.smartnotes.app.data.FocusSessionEntity
 import androidx.compose.ui.Modifier
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedContent
 import java.util.Calendar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -293,7 +294,7 @@ private fun PageHeader(title: String, subtitle: String, fg: Color) {
 
 @Composable
 private fun NoteRow(note: NoteEntity, card: Color, fg: Color, edit: () -> Unit, delete: () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = card), shape = RoundedCornerShape(18.dp)) {
+    Card(modifier = Modifier.animateContentSize(), colors = CardDefaults.cardColors(containerColor = card), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.fillMaxWidth().clickable { edit() }.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(note.title.ifBlank { "Untitled note" }, color = fg, fontWeight = FontWeight.SemiBold,
@@ -308,7 +309,7 @@ private fun NoteRow(note: NoteEntity, card: Color, fg: Color, edit: () -> Unit, 
 
 @Composable
 private fun TaskRow(task: TaskEntity, card: Color, fg: Color, toggle: (Boolean) -> Unit, delete: () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = card), shape = RoundedCornerShape(16.dp)) {
+    Card(modifier = Modifier.animateContentSize(), colors = CardDefaults.cardColors(containerColor = card), shape = RoundedCornerShape(16.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = task.isDone, onCheckedChange = toggle)
             Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
@@ -323,10 +324,12 @@ private fun TaskRow(task: TaskEntity, card: Color, fg: Color, toggle: (Boolean) 
 
 @Composable
 private fun FocusCard(card: Color, fg: Color, seconds: Int, running: Boolean, toggle: () -> Unit, reset: () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = card), shape = RoundedCornerShape(20.dp)) {
+    Card(modifier = Modifier.animateContentSize(), colors = CardDefaults.cardColors(containerColor = card), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("POMODORO FOCUS", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text(String.format("%02d:%02d", seconds / 60, seconds % 60), color = fg, fontSize = 42.sp, fontWeight = FontWeight.Bold)
+            AnimatedContent(targetState = seconds, label = "timer") { remaining ->
+                Text(String.format("%02d:%02d", remaining / 60, remaining % 60), color = fg, fontSize = 42.sp, fontWeight = FontWeight.Bold)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = toggle) { Text(if (running) "Pause" else "Start focus") }
                 OutlinedButton(onClick = reset) { Text("Reset") }
