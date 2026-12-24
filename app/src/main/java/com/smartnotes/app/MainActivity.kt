@@ -77,6 +77,7 @@ fun SmartNotesApp(dao: SmartNotesDao) {
     var showTaskDialog by remember { mutableStateOf(false) }
     var showHabitDialog by remember { mutableStateOf(false) }
     var noteSearch by remember { mutableStateOf("") }
+    val todayStart = remember { Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis }
     var plannerDate by remember { mutableStateOf(todayStart) }
     var showPlannerCalendar by remember { mutableStateOf(false) }
     val plannerDateState = rememberDatePickerState(initialSelectedDateMillis = plannerDate)
@@ -84,7 +85,6 @@ fun SmartNotesApp(dao: SmartNotesDao) {
     val notes by dao.observeNotes().collectAsState(initial = emptyList())
     val tasks by dao.observeTasks().collectAsState(initial = emptyList())
     val habits by dao.observeHabits().collectAsState(initial = emptyList())
-    val todayStart = remember { Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis }
     val checkIns by dao.observeCheckInsForDay(todayStart).collectAsState(initial = emptyList())
     val totalFocus by dao.observeTotalFocusMinutes().collectAsState(initial = 0)
     LaunchedEffect(notes, tasks) {
