@@ -21,11 +21,12 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import androidx.room.Room
 import com.smartnotes.app.data.SmartNotesDatabase
+import com.smartnotes.app.data.MIGRATION_1_2
 import com.smartnotes.app.data.TaskEntity
 
 class TaskWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val db = Room.databaseBuilder(context, SmartNotesDatabase::class.java, "smartnotes.db").build()
+        val db = Room.databaseBuilder(context, SmartNotesDatabase::class.java, "smartnotes.db").addMigrations(MIGRATION_1_2).build()
         val tasks = db.smartNotesDao().getUpcomingTasks()
         provideContent { TaskWidgetContent(tasks) }
     }
