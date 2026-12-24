@@ -76,6 +76,9 @@ fun SmartNotesApp(dao: SmartNotesDao) {
     var showTaskDialog by remember { mutableStateOf(false) }
     var showHabitDialog by remember { mutableStateOf(false) }
     var noteSearch by remember { mutableStateOf("") }
+    var plannerDate by remember { mutableStateOf(todayStart) }
+    var showPlannerCalendar by remember { mutableStateOf(false) }
+    val plannerDateState = rememberDatePickerState(initialSelectedDateMillis = plannerDate)
     var editingNote by remember { mutableStateOf<NoteEntity?>(null) }
     val notes by dao.observeNotes().collectAsState(initial = emptyList())
     val tasks by dao.observeTasks().collectAsState(initial = emptyList())
@@ -208,6 +211,18 @@ fun SmartNotesApp(dao: SmartNotesDao) {
                     }
                     "Planner" -> {
                         item { PageHeader("Planner & priority matrix", "Choose what deserves your attention first.", fg) }
+                        item {
+                            OutlinedButton(onClick = { showPlannerCalendar = true }, modifier = Modifier.fillMaxWidth()) {
+                                Icon(Icons.Rounded.CalendarMonth, null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Calendar · " + DateFormat.getDateInstance(DateFormat.FULL).format(Date(plannerDate)))
+                            }
+                        }
+                        item { SectionTitle("SCHEDULED FOR THIS DAY", fg) }
+                        items(tasks.filter { !it.isDone && it.dueAt != null && isSameDay(it.dueAt, plannerDate) }, key = { "calendar-${it.id}" }) { task ->
+                            TaskRow(task, card, fg, { checked -> scope.launch { updateTaskCompletion(context, dao, task, checked) } },
+                                { scope.launch { dao.deleteTask(task.id) } })
+                        }
                         item { SectionTitle("DO FIRST  ·  Urgent & important", fg) }
                         items(tasks.filter { !it.isDone && it.urgency >= 2 && it.importance >= 2 }, key = { it.id }) { task ->
                             TaskRow(task, card, fg, { checked -> scope.launch { updateTaskCompletion(context, dao, task, checked) } },
@@ -316,6 +331,15 @@ fun SmartNotesApp(dao: SmartNotesDao) {
                 showTaskDialog = false
             }
         }
+    }
+    if (showPlannerCalendar) {
+        DatePickerDialog(
+            onDismissRequest = { showPlannerCalendar = false },
+            confirmButton = {
+                TextButton(onClick = { plannerDate = plannerDateState.selectedDateMillis ?: plannerDate; showPlannerCalendar = false }) { Text("Select day") }
+            },
+            dismissButton = { TextButton(onClick = { showPlannerCalendar = false }) { Text("Cancel") } }
+        ) { DatePicker(state = plannerDateState) }
     }
     if (showHabitDialog) {
         HabitEditor(onDismiss = { showHabitDialog = false }) { title ->
@@ -509,6 +533,15 @@ private fun TaskEditor(dark: Boolean, onDismiss: () -> Unit, onSave: (String, In
 }
 
 
+
+
+private fun isSameDay(timestamp: Long?, selectedDay: Long): Boolean {
+    if (timestamp == null) return false
+    val a = Calendar.getInstance().apply { timeInMillis = timestamp }
+    val b = Calendar.getInstance().apply { timeInMillis = selectedDay }
+    return a.get(Calendar.YEAR) == b.get(Calendar.YEAR) &&
+        a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
+}
 
 private suspend fun updateTaskCompletion(
     context: android.content.Context,
