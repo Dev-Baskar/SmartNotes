@@ -73,6 +73,7 @@ fun SmartNotesApp(dao: SmartNotesDao) {
     var showNoteDialog by remember { mutableStateOf(false) }
     var showTaskDialog by remember { mutableStateOf(false) }
     var showHabitDialog by remember { mutableStateOf(false) }
+    var noteSearch by remember { mutableStateOf("") }
     var editingNote by remember { mutableStateOf<NoteEntity?>(null) }
     val notes by dao.observeNotes().collectAsState(initial = emptyList())
     val tasks by dao.observeTasks().collectAsState(initial = emptyList())
@@ -173,11 +174,21 @@ fun SmartNotesApp(dao: SmartNotesDao) {
                     }
                     "Notes" -> {
                         item { PageHeader("Your notes", "Capture ideas and keep important thoughts.", fg) }
+                        item {
+                            OutlinedTextField(
+                                value = noteSearch,
+                                onValueChange = { noteSearch = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                                placeholder = { Text("Search notes") }
+                            )
+                        }
                         item { Button(onClick = { editingNote = null; showNoteDialog = true }, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text("Create note")
                         } }
                         if (notes.isEmpty()) item { EmptyCard("No notes yet", "Create your first note.", card, fg) }
-                        items(notes, key = { it.id }) { note ->
+                        items(notes.filter { it.title.contains(noteSearch, ignoreCase = true) || it.content.contains(noteSearch, ignoreCase = true) || it.tags.contains(noteSearch, ignoreCase = true) || it.folder.contains(noteSearch, ignoreCase = true) }, key = { it.id }) { note ->
                             NoteRow(note, card, fg, { editingNote = note; showNoteDialog = true },
                                 { scope.launch { dao.deleteNote(note.id) } })
                         }
