@@ -20,10 +20,11 @@ import androidx.glance.unit.ColorProvider
 import androidx.room.Room
 import com.smartnotes.app.data.NoteEntity
 import com.smartnotes.app.data.SmartNotesDatabase
+import com.smartnotes.app.data.MIGRATION_1_2
 
 class NoteWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val db = Room.databaseBuilder(context, SmartNotesDatabase::class.java, "smartnotes.db").build()
+        val db = Room.databaseBuilder(context, SmartNotesDatabase::class.java, "smartnotes.db").addMigrations(MIGRATION_1_2).build()
         val note = db.smartNotesDao().getPinnedNote()
         provideContent { NoteWidgetContent(note) }
     }
