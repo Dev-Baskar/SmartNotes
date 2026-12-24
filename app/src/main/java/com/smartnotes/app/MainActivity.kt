@@ -489,7 +489,7 @@ private fun NoteEditor(note: NoteEntity?, dark: Boolean, onDismiss: () -> Unit,
                 OutlinedTextField(title, { title = it }, label = { Text("Title") }, singleLine = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = { body = if (body.isBlank()) "**bold text**" else "**$body**" }) { Text("B") }
-                    TextButton(onClick = { body = if (body.isBlank()) "_italic text_" else "_$body_" }) { Text("I") }
+                    TextButton(onClick = { body = if (body.isBlank()) "_italic text_" else "_${body}_" }) { Text("I") }
                     TextButton(onClick = { body += "\n• " }) { Text("• List") }
                     TextButton(onClick = { body += "\n- [ ] " }) { Text("☐ Check") }
                 }
