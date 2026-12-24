@@ -25,6 +25,11 @@ import com.smartnotes.app.data.SmartNotesDao
 import com.smartnotes.app.data.MIGRATION_1_2
 import com.smartnotes.app.data.NoteEntity
 import com.smartnotes.app.data.TaskEntity
+import com.smartnotes.app.data.HabitEntity
+import com.smartnotes.app.data.HabitCheckInEntity
+import androidx.compose.ui.Modifier
+import androidx.compose.animation.animateContentSize
+import java.util.Calendar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -48,9 +53,14 @@ fun SmartNotesApp(dao: SmartNotesDao) {
     var dark by remember { mutableStateOf(true) }
     var showNoteDialog by remember { mutableStateOf(false) }
     var showTaskDialog by remember { mutableStateOf(false) }
+    var showHabitDialog by remember { mutableStateOf(false) }
     var editingNote by remember { mutableStateOf<NoteEntity?>(null) }
     val notes by dao.observeNotes().collectAsState(initial = emptyList())
     val tasks by dao.observeTasks().collectAsState(initial = emptyList())
+    val habits by dao.observeHabits().collectAsState(initial = emptyList())
+    val todayStart = remember { Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis }
+    val checkIns by dao.observeCheckInsForDay(todayStart).collectAsState(initial = emptyList())
+    val totalFocus by dao.observeTotalFocusMinutes().collectAsState(initial = 0)
     val scope = rememberCoroutineScope()
     val bg = if (dark) Ink else Color(0xFFF5F3FA)
     val card = if (dark) Panel else Color.White
@@ -70,13 +80,14 @@ fun SmartNotesApp(dao: SmartNotesDao) {
         else lightColorScheme(primary = Purple, background = bg, surface = card)) {
         Scaffold(containerColor = bg, bottomBar = {
             NavigationBar(containerColor = card) {
-                listOf("Home", "Notes", "Tasks", "Planner", "Insights").forEach { item ->
+                listOf("Home", "Notes", "Tasks", "Planner", "Habits", "Insights").forEach { item ->
                     NavigationBarItem(selected == item, { selected = item }, icon = {
                         Icon(when (item) {
                             "Home" -> Icons.Rounded.Home
                             "Notes" -> Icons.Rounded.EditNote
                             "Tasks" -> Icons.Rounded.CheckCircle
                             "Planner" -> Icons.Rounded.CalendarMonth
+                            "Habits" -> Icons.Rounded.Favorite
                             else -> Icons.Rounded.Insights
                         }, contentDescription = item)
                     }, label = { Text(item) })
@@ -162,11 +173,41 @@ fun SmartNotesApp(dao: SmartNotesDao) {
                                 { scope.launch { dao.deleteTask(task.id) } })
                         }
                     }
+                    "Habits" -> {
+                        item { PageHeader("Daily habits", "Build consistency, one check-in at a time.", fg) }
+                        item { Button(onClick = { showHabitDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text("Create habit")
+                        } }
+                        if (habits.isEmpty()) item { EmptyCard("Start a small routine", "Add a habit and check it off each day.", card, fg) }
+                        items(habits, key = { it.id }) { habit ->
+                            val checked = checkIns.any { it.habitId == habit.id && it.completed }
+                            Card(modifier = Modifier.fillMaxWidth().animateContentSize(), colors = CardDefaults.cardColors(containerColor = card), shape = RoundedCornerShape(18.dp)) {
+                                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(checked = checked, onCheckedChange = { value ->
+                                        scope.launch {
+                                            if (value) dao.saveCheckIn(HabitCheckInEntity(UUID.randomUUID().toString(), habit.id, todayStart))
+                                            else dao.removeCheckIn(habit.id, todayStart)
+                                        }
+                                    })
+                                    Column(Modifier.weight(1f)) {
+                                        Text(habit.title, color = fg, fontWeight = FontWeight.SemiBold)
+                                        Text(if (checked) "Completed today" else "Not completed yet", color = Muted, fontSize = 12.sp)
+                                    }
+                                    IconButton(onClick = { scope.launch { dao.archiveHabit(habit.id) } }) {
+                                        Icon(Icons.Rounded.DeleteOutline, "Archive habit", tint = Muted)
+                                    }
+                                }
+                            }
+                        }
+                        item { Text("${checkIns.count { it.completed }} of ${habits.size} habits completed today", color = Muted) }
+                    }
                     "Insights" -> {
                         item { PageHeader("Your progress", "A simple view of your productivity.", fg) }
                         item { StatCard("Tasks completed", "${tasks.count { it.isDone }} / ${tasks.size}", card, fg) }
                         item { StatCard("Notes captured", notes.size.toString(), card, fg) }
                         item { StatCard("Tasks remaining", tasks.count { !it.isDone }.toString(), card, fg) }
+                        item { StatCard("Habits checked in today", "${checkIns.count { it.completed }} / ${habits.size}", card, fg) }
+                        item { StatCard("Focus minutes completed", totalFocus.toString(), card, fg) }
                         item { Text("Keep showing up. Small steps add up.", color = Muted) }
                     }
                     else -> {
@@ -196,6 +237,14 @@ fun SmartNotesApp(dao: SmartNotesDao) {
             scope.launch {
                 dao.saveTask(TaskEntity(id = UUID.randomUUID().toString(), title = title, priority = priority))
                 showTaskDialog = false
+            }
+        }
+    }
+    if (showHabitDialog) {
+        HabitEditor(onDismiss = { showHabitDialog = false }) { title ->
+            scope.launch {
+                dao.saveHabit(HabitEntity(id = UUID.randomUUID().toString(), title = title))
+                showHabitDialog = false
             }
         }
     }
@@ -331,4 +380,17 @@ private fun TaskEditor(dark: Boolean, onDismiss: () -> Unit, onSave: (String, In
             }
         }, confirmButton = { TextButton(onClick = { if (title.isNotBlank()) onSave(title, priority) }) { Text("Add task") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
+}
+
+
+@Composable
+private fun HabitEditor(onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var title by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("New habit") },
+        text = { OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Habit name") }, singleLine = true) },
+        confirmButton = { TextButton(onClick = { if (title.isNotBlank()) onSave(title.trim()) }) { Text("Create") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }
