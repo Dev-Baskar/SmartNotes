@@ -3,6 +3,8 @@
 package com.smartnotes.app
 
 import android.os.Bundle
+import android.content.Intent
+import android.speech.RecognizerIntent
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -433,12 +435,25 @@ private fun NoteEditor(note: NoteEntity?, dark: Boolean, onDismiss: () -> Unit,
     var pinned by remember(note?.id) { mutableStateOf(note?.pinned ?: false) }
     var folder by remember(note?.id) { mutableStateOf(note?.folder ?: "Personal") }
     var tags by remember(note?.id) { mutableStateOf(note?.tags ?: "") }
+    val speechCapture = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!spoken.isNullOrBlank()) body = if (body.isBlank()) spoken else "$body\n$spoken"
+    }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (note == null) "New note" else "Edit note") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(title, { title = it }, label = { Text("Title") }, singleLine = true)
                 OutlinedTextField(body, { body = it }, label = { Text("Write your note") },
                     minLines = 5, maxLines = 9)
+                OutlinedButton(onClick = {
+                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your note")
+                    }
+                    try { speechCapture.launch(intent) } catch (_: Exception) { }
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.Mic, null); Spacer(Modifier.width(8.dp)); Text("Capture with voice")
+                }
                 OutlinedTextField(folder, { folder = it }, label = { Text("Folder") }, singleLine = true)
                 OutlinedTextField(tags, { tags = it }, label = { Text("Tags (comma separated)") }, singleLine = true)
                 Row(verticalAlignment = Alignment.CenterVertically) {
