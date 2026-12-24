@@ -37,6 +37,8 @@ import com.smartnotes.app.data.TaskEntity
 import com.smartnotes.app.data.HabitEntity
 import com.smartnotes.app.data.HabitCheckInEntity
 import com.smartnotes.app.data.FocusSessionEntity
+import com.smartnotes.app.data.darkThemeFlow
+import com.smartnotes.app.data.setDarkTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedContent
@@ -73,7 +75,7 @@ fun SmartNotesApp(dao: SmartNotesDao) {
     val context = LocalContext.current
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     var selected by remember { mutableStateOf("Home") }
-    var dark by remember { mutableStateOf(true) }
+    val dark by context.darkThemeFlow.collectAsState(initial = true)
     var showNoteDialog by remember { mutableStateOf(false) }
     var showTaskDialog by remember { mutableStateOf(false) }
     var showHabitDialog by remember { mutableStateOf(false) }
@@ -162,7 +164,7 @@ fun SmartNotesApp(dao: SmartNotesDao) {
                             Text("SmartNotes", color = fg, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                             Text("Plan • Focus • Achieve", color = Muted, fontSize = 13.sp)
                         }
-                        IconButton(onClick = { dark = !dark }) {
+                        IconButton(onClick = { scope.launch { context.setDarkTheme(!dark) } }) {
                             Icon(if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
                                 contentDescription = "Toggle theme", tint = Purple)
                         }
