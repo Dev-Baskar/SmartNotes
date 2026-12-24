@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import androidx.room.Room
 import com.smartnotes.app.data.SmartNotesDatabase
 import com.smartnotes.app.data.SmartNotesDao
+import com.smartnotes.app.data.MIGRATION_1_2
 import com.smartnotes.app.data.NoteEntity
 import com.smartnotes.app.data.TaskEntity
 import kotlinx.coroutines.delay
@@ -36,7 +37,7 @@ private val Muted = Color(0xFFAAA4BE)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val database = Room.databaseBuilder(applicationContext, SmartNotesDatabase::class.java, "smartnotes.db").build()
+        val database = Room.databaseBuilder(applicationContext, SmartNotesDatabase::class.java, "smartnotes.db")\n            .addMigrations(MIGRATION_1_2).build()
         setContent { SmartNotesApp(database.smartNotesDao()) }
     }
 }
