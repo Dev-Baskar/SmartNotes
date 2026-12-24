@@ -1,8 +1,13 @@
 package com.smartnotes.app
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -35,6 +40,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import com.smartnotes.app.widget.NoteWidget
 import com.smartnotes.app.widget.TaskWidget
 import com.smartnotes.app.reminders.ReminderScheduler
@@ -58,6 +64,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun SmartNotesApp(dao: SmartNotesDao) {
     val context = LocalContext.current
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     var selected by remember { mutableStateOf("Home") }
     var dark by remember { mutableStateOf(true) }
     var showNoteDialog by remember { mutableStateOf(false) }
@@ -149,7 +156,7 @@ fun SmartNotesApp(dao: SmartNotesDao) {
                         item { QuickActions(card, fg, { showNoteDialog = true }, { showTaskDialog = true }, { selected = "Focus" }) }
                         item { SectionTitle("Today's tasks", fg) }
                         items(tasks.filter { !it.isDone }.take(4), key = { it.id }) { task ->
-                            TaskRow(task, card, fg, { checked -> scope.launch { dao.setTaskDone(task.id, checked) } },
+                            TaskRow(task, card, fg, { checked -> scope.launch { updateTaskCompletion(context, dao, task, checked) } },
                                 { scope.launch { dao.deleteTask(task.id) } })
                         }
                         item { SectionTitle("Pinned notes", fg) }
@@ -267,7 +274,12 @@ fun SmartNotesApp(dao: SmartNotesDao) {
                     reminderAt = dueAt?.plus(9L * 60L * 60L * 1000L),
                     recurrenceRule = recurrence
                 ))
-                dueAt?.let { ReminderScheduler.schedule(context, taskId, title, "Your task is due today.", it + 9L * 60L * 60L * 1000L) }
+                dueAt?.let {
+                    if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    ReminderScheduler.schedule(context, taskId, title, "Your task is due today.", it + 9L * 60L * 60L * 1000L)
+                }
                 showTaskDialog = false
             }
         }
@@ -400,6 +412,7 @@ private fun NoteEditor(note: NoteEntity?, dark: Boolean, onDismiss: () -> Unit,
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TaskEditor(dark: Boolean, onDismiss: () -> Unit, onSave: (String, Int, Long?, String?) -> Unit) {
     var title by remember { mutableStateOf("") }
@@ -443,6 +456,40 @@ private fun TaskEditor(dark: Boolean, onDismiss: () -> Unit, onSave: (String, In
     }
 }
 
+
+
+private suspend fun updateTaskCompletion(
+    context: android.content.Context,
+    dao: SmartNotesDao,
+    task: TaskEntity,
+    done: Boolean
+) {
+    dao.setTaskDone(task.id, done)
+    if (done && task.recurrenceRule != null) {
+        val calendar = Calendar.getInstance().apply {
+            timeInMillis = task.dueAt ?: System.currentTimeMillis()
+            if (task.recurrenceRule == "DAILY") add(Calendar.DAY_OF_YEAR, 1)
+            else add(Calendar.WEEK_OF_YEAR, 1)
+            set(Calendar.HOUR_OF_DAY, 9)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val nextId = UUID.randomUUID().toString()
+        val nextDue = calendar.timeInMillis
+        val nextTask = task.copy(
+            id = nextId,
+            isDone = false,
+            dueAt = nextDue,
+            reminderAt = nextDue,
+            completedAt = null,
+            createdAt = System.currentTimeMillis(),
+            updatedAt = System.currentTimeMillis()
+        )
+        dao.saveTask(nextTask)
+        ReminderScheduler.schedule(context, nextId, task.title, "Your recurring task is due today.", nextDue)
+    }
+}
 
 @Composable
 private fun HabitEditor(onDismiss: () -> Unit, onSave: (String) -> Unit) {
