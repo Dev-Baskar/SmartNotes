@@ -24,6 +24,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -151,14 +152,24 @@ fun SmartNotesApp(dao: SmartNotesDao) {
                 when (selected) {
                     "Home" -> {
                         item {
-                            Card(colors = CardDefaults.cardColors(containerColor = Purple), shape = RoundedCornerShape(24.dp)) {
-                                Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                                    Text("Your day, in focus", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                    Spacer(Modifier.height(8.dp))
-                                    Text("Make space for what matters.", color = Color.White.copy(alpha = .8f))
-                                    Spacer(Modifier.height(16.dp))
-                                    val done = tasks.count { it.isDone }
-                                    Text("$done / ${tasks.size} tasks completed", color = Color.White)
+                            Column(
+                                Modifier.fillMaxWidth()
+                                    .background(
+                                        Brush.linearGradient(listOf(Color(0xFF8B5CF6), Color(0xFF4F46E5))),
+                                        RoundedCornerShape(24.dp)
+                                    )
+                                    .padding(20.dp)
+                            ) {
+                                Text("Your day, in focus", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.height(8.dp))
+                                Text("Make space for what matters.", color = Color.White.copy(alpha = .82f))
+                                Spacer(Modifier.height(16.dp))
+                                val done = tasks.count { it.isDone }
+                                Text("$done / ${tasks.size} tasks completed", color = Color.White)
+                                Spacer(Modifier.height(8.dp))
+                                Box(Modifier.fillMaxWidth().height(6.dp).background(Color.White.copy(alpha = .25f), RoundedCornerShape(8.dp))) {
+                                    Box(Modifier.fillMaxWidth(if (tasks.isEmpty()) 0f else done.toFloat() / tasks.size).height(6.dp)
+                                        .background(Color.White, RoundedCornerShape(8.dp)))
                                 }
                             }
                         }
