@@ -194,15 +194,30 @@ fun SmartNotesApp(dao: SmartNotesDao) {
                         }
                     }
                     "Planner" -> {
-                        item { PageHeader("Daily planner", "Your tasks, ordered by what needs attention.", fg) }
-                        item { Text("UP NEXT", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-                        items(tasks.filter { !it.isDone }, key = { it.id }) { task ->
-                            TaskRow(task, card, fg, { checked -> scope.launch { dao.setTaskDone(task.id, checked) } },
+                        item { PageHeader("Planner & priority matrix", "Choose what deserves your attention first.", fg) }
+                        item { SectionTitle("DO FIRST  ·  Urgent & important", fg) }
+                        items(tasks.filter { !it.isDone && it.urgency >= 2 && it.importance >= 2 }, key = { it.id }) { task ->
+                            TaskRow(task, card, fg, { checked -> scope.launch { updateTaskCompletion(context, dao, task, checked) } },
+                                { scope.launch { dao.deleteTask(task.id) } })
+                        }
+                        item { SectionTitle("SCHEDULE  ·  Important, not urgent", fg) }
+                        items(tasks.filter { !it.isDone && it.urgency < 2 && it.importance >= 2 }, key = { it.id }) { task ->
+                            TaskRow(task, card, fg, { checked -> scope.launch { updateTaskCompletion(context, dao, task, checked) } },
+                                { scope.launch { dao.deleteTask(task.id) } })
+                        }
+                        item { SectionTitle("DELEGATE  ·  Urgent, less important", fg) }
+                        items(tasks.filter { !it.isDone && it.urgency >= 2 && it.importance < 2 }, key = { it.id }) { task ->
+                            TaskRow(task, card, fg, { checked -> scope.launch { updateTaskCompletion(context, dao, task, checked) } },
+                                { scope.launch { dao.deleteTask(task.id) } })
+                        }
+                        item { SectionTitle("LATER  ·  Neither urgent nor important", fg) }
+                        items(tasks.filter { !it.isDone && it.urgency < 2 && it.importance < 2 }, key = { it.id }) { task ->
+                            TaskRow(task, card, fg, { checked -> scope.launch { updateTaskCompletion(context, dao, task, checked) } },
                                 { scope.launch { dao.deleteTask(task.id) } })
                         }
                         item { Text("COMPLETED", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                         items(tasks.filter { it.isDone }, key = { it.id }) { task ->
-                            TaskRow(task, card, fg, { checked -> scope.launch { dao.setTaskDone(task.id, checked) } },
+                            TaskRow(task, card, fg, { checked -> scope.launch { updateTaskCompletion(context, dao, task, checked) } },
                                 { scope.launch { dao.deleteTask(task.id) } })
                         }
                     }
@@ -273,6 +288,8 @@ fun SmartNotesApp(dao: SmartNotesDao) {
                     id = taskId,
                     title = title,
                     priority = priority,
+                    urgency = priority,
+                    importance = priority,
                     dueAt = dueAt,
                     reminderAt = dueAt?.plus(9L * 60L * 60L * 1000L),
                     recurrenceRule = recurrence
