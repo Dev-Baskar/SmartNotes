@@ -312,6 +312,15 @@ fun SmartNotesApp(dao: SmartNotesDao) {
         TaskEditor(dark, onDismiss = { showTaskDialog = false }) { title, priority, urgency, importance, dueAt, recurrence ->
             scope.launch {
                 val taskId = UUID.randomUUID().toString()
+                val reminderAt = dueAt?.let { date ->
+                    Calendar.getInstance().apply {
+                        timeInMillis = date
+                        set(Calendar.HOUR_OF_DAY, 9)
+                        set(Calendar.MINUTE, 0)
+                        set(Calendar.SECOND, 0)
+                        set(Calendar.MILLISECOND, 0)
+                    }.timeInMillis
+                }
                 dao.saveTask(TaskEntity(
                     id = taskId,
                     title = title,
@@ -319,14 +328,14 @@ fun SmartNotesApp(dao: SmartNotesDao) {
                     urgency = urgency,
                     importance = importance,
                     dueAt = dueAt,
-                    reminderAt = dueAt?.plus(9L * 60L * 60L * 1000L),
+                    reminderAt = reminderAt,
                     recurrenceRule = recurrence
                 ))
-                dueAt?.let {
+                reminderAt?.let {
                     if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                         notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
-                    ReminderScheduler.schedule(context, taskId, title, "Your task is due today.", it + 9L * 60L * 60L * 1000L)
+                    ReminderScheduler.schedule(context, taskId, title, "Your task is due today.", it)
                 }
                 showTaskDialog = false
             }
