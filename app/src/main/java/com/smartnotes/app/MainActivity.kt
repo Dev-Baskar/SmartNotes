@@ -43,6 +43,7 @@ import androidx.compose.animation.AnimatedContent
 import java.util.Calendar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import java.util.UUID
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
@@ -87,6 +88,24 @@ fun SmartNotesApp(dao: SmartNotesDao) {
     val habits by dao.observeHabits().collectAsState(initial = emptyList())
     val checkIns by dao.observeCheckInsForDay(todayStart).collectAsState(initial = emptyList())
     val totalFocus by dao.observeTotalFocusMinutes().collectAsState(initial = 0)
+    var habitStreaks by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    LaunchedEffect(habits) {
+        val calculated = mutableMapOf<String, Int>()
+        habits.forEach { habit ->
+            val completedDays = dao.observeHabitHistory(habit.id).first().filter { it.completed }.map { it.dayStart }.toSet()
+            val cursor = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                if (!completedDays.contains(timeInMillis)) add(Calendar.DAY_OF_YEAR, -1)
+            }
+            var streak = 0
+            while (completedDays.contains(cursor.timeInMillis)) {
+                streak++
+                cursor.add(Calendar.DAY_OF_YEAR, -1)
+            }
+            calculated[habit.id] = streak
+        }
+        habitStreaks = calculated
+    }
     LaunchedEffect(notes, tasks) {
         NoteWidget().updateAll(context)
         TaskWidget().updateAll(context)
@@ -279,6 +298,7 @@ fun SmartNotesApp(dao: SmartNotesDao) {
                                     Column(Modifier.weight(1f)) {
                                         Text(habit.title, color = fg, fontWeight = FontWeight.SemiBold)
                                         Text(if (checked) "Completed today" else "Not completed yet", color = Muted, fontSize = 12.sp)
+                                        Text("${habitStreaks[habit.id] ?: 0}-day streak", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                     IconButton(onClick = { scope.launch { dao.archiveHabit(habit.id) } }) {
                                         Icon(Icons.Rounded.DeleteOutline, "Archive habit", tint = Muted)
