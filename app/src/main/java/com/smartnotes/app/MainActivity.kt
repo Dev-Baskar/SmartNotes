@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import com.smartnotes.app.widget.NoteWidget
 import com.smartnotes.app.widget.TaskWidget
+import androidx.glance.appwidget.updateAll
 import com.smartnotes.app.reminders.ReminderScheduler
 import java.util.Date
 import java.text.DateFormat
