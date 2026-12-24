@@ -187,7 +187,7 @@ fun SmartNotesApp(dao: SmartNotesDao) {
                         } }
                         if (tasks.isEmpty()) item { EmptyCard("Nothing on your list", "Add a task to get started.", card, fg) }
                         items(tasks, key = { it.id }) { task ->
-                            TaskRow(task, card, fg, { checked -> scope.launch { dao.setTaskDone(task.id, checked) } },
+                            TaskRow(task, card, fg, { checked -> scope.launch { updateTaskCompletion(context, dao, task, checked) } },
                                 { scope.launch { dao.deleteTask(task.id) } })
                         }
                     }
@@ -253,11 +253,11 @@ fun SmartNotesApp(dao: SmartNotesDao) {
     }
 
     if (showNoteDialog) {
-        NoteEditor(editingNote, dark, onDismiss = { showNoteDialog = false; editingNote = null }) { title, body, pinned ->
+        NoteEditor(editingNote, dark, onDismiss = { showNoteDialog = false; editingNote = null }) { title, body, pinned, folder, tags ->
             scope.launch {
                 val old = editingNote
                 dao.saveNote(NoteEntity(id = old?.id ?: UUID.randomUUID().toString(),
-                    title = title, content = body, pinned = pinned, updatedAt = System.currentTimeMillis()))
+                    title = title, content = body, pinned = pinned, folder = folder, tags = tags, updatedAt = System.currentTimeMillis()))
                 showNoteDialog = false
                 editingNote = null
             }
@@ -335,7 +335,9 @@ private fun NoteRow(note: NoteEntity, card: Color, fg: Color, edit: () -> Unit, 
                 if (note.pinned) Icon(Icons.Rounded.PushPin, null, tint = Purple, modifier = Modifier.size(17.dp))
                 IconButton(onClick = delete) { Icon(Icons.Rounded.DeleteOutline, "Delete note", tint = Muted) }
             }
+            if (note.folder.isNotBlank()) Text(note.folder, color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Medium)
             Text(note.content, color = Muted, fontSize = 13.sp, maxLines = 3)
+            if (note.tags.isNotBlank()) Text(note.tags, color = Muted, fontSize = 10.sp, maxLines = 1)
         }
     }
 }
@@ -395,21 +397,25 @@ private fun EmptyCard(title: String, body: String, card: Color, fg: Color) {
 
 @Composable
 private fun NoteEditor(note: NoteEntity?, dark: Boolean, onDismiss: () -> Unit,
-                       onSave: (String, String, Boolean) -> Unit) {
+                       onSave: (String, String, Boolean, String, String) -> Unit) {
     var title by remember(note?.id) { mutableStateOf(note?.title ?: "") }
     var body by remember(note?.id) { mutableStateOf(note?.content ?: "") }
     var pinned by remember(note?.id) { mutableStateOf(note?.pinned ?: false) }
+    var folder by remember(note?.id) { mutableStateOf(note?.folder ?: "Personal") }
+    var tags by remember(note?.id) { mutableStateOf(note?.tags ?: "") }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (note == null) "New note" else "Edit note") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(title, { title = it }, label = { Text("Title") }, singleLine = true)
                 OutlinedTextField(body, { body = it }, label = { Text("Write your note") },
                     minLines = 5, maxLines = 9)
+                OutlinedTextField(folder, { folder = it }, label = { Text("Folder") }, singleLine = true)
+                OutlinedTextField(tags, { tags = it }, label = { Text("Tags (comma separated)") }, singleLine = true)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(pinned, { pinned = it }); Text("Pin this note")
                 }
             }
-        }, confirmButton = { TextButton(onClick = { if (title.isNotBlank() || body.isNotBlank()) onSave(title, body, pinned) }) { Text("Save") } },
+        }, confirmButton = { TextButton(onClick = { if (title.isNotBlank() || body.isNotBlank()) onSave(title, body, pinned, folder, tags) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 
