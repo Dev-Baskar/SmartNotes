@@ -34,6 +34,9 @@ import java.util.Calendar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
+import androidx.compose.ui.platform.LocalContext
+import com.smartnotes.app.widget.NoteWidget
+import com.smartnotes.app.widget.TaskWidget
 
 private val Ink = Color(0xFF11101B)
 private val Panel = Color(0xFF1D1A2B)
@@ -51,6 +54,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun SmartNotesApp(dao: SmartNotesDao) {
+    val context = LocalContext.current
     var selected by remember { mutableStateOf("Home") }
     var dark by remember { mutableStateOf(true) }
     var showNoteDialog by remember { mutableStateOf(false) }
@@ -63,6 +67,10 @@ fun SmartNotesApp(dao: SmartNotesDao) {
     val todayStart = remember { Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis }
     val checkIns by dao.observeCheckInsForDay(todayStart).collectAsState(initial = emptyList())
     val totalFocus by dao.observeTotalFocusMinutes().collectAsState(initial = 0)
+    LaunchedEffect(notes, tasks) {
+        NoteWidget().updateAll(context)
+        TaskWidget().updateAll(context)
+    }
     val scope = rememberCoroutineScope()
     val bg = if (dark) Ink else Color(0xFFF5F3FA)
     val card = if (dark) Panel else Color.White
