@@ -37,6 +37,9 @@ import java.util.UUID
 import androidx.compose.ui.platform.LocalContext
 import com.smartnotes.app.widget.NoteWidget
 import com.smartnotes.app.widget.TaskWidget
+import com.smartnotes.app.reminders.ReminderScheduler
+import java.util.Date
+import java.text.DateFormat
 
 private val Ink = Color(0xFF11101B)
 private val Panel = Color(0xFF1D1A2B)
@@ -253,9 +256,18 @@ fun SmartNotesApp(dao: SmartNotesDao) {
         }
     }
     if (showTaskDialog) {
-        TaskEditor(dark, onDismiss = { showTaskDialog = false }) { title, priority ->
+        TaskEditor(dark, onDismiss = { showTaskDialog = false }) { title, priority, dueAt, recurrence ->
             scope.launch {
-                dao.saveTask(TaskEntity(id = UUID.randomUUID().toString(), title = title, priority = priority))
+                val taskId = UUID.randomUUID().toString()
+                dao.saveTask(TaskEntity(
+                    id = taskId,
+                    title = title,
+                    priority = priority,
+                    dueAt = dueAt,
+                    reminderAt = dueAt?.plus(9L * 60L * 60L * 1000L),
+                    recurrenceRule = recurrence
+                ))
+                dueAt?.let { ReminderScheduler.schedule(context, taskId, title, "Your task is due today.", it + 9L * 60L * 60L * 1000L) }
                 showTaskDialog = false
             }
         }
@@ -322,8 +334,11 @@ private fun TaskRow(task: TaskEntity, card: Color, fg: Color, toggle: (Boolean) 
             Checkbox(checked = task.isDone, onCheckedChange = toggle)
             Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
                 Text(task.title, color = fg, fontWeight = FontWeight.Medium)
-                Text(when (task.priority) { 3 -> "High priority"; 1 -> "Low priority"; else -> "Normal priority" },
-                    color = Muted, fontSize = 11.sp)
+                Text(buildString {
+                    append(when (task.priority) { 3 -> "High priority"; 1 -> "Low priority"; else -> "Normal priority" })
+                    task.dueAt?.let { append("  •  "); append(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it))) }
+                    task.recurrenceRule?.let { append("  •  "); append(if (it == "DAILY") "Daily" else "Weekly") }
+                }, color = Muted, fontSize = 11.sp)
             }
             IconButton(onClick = delete) { Icon(Icons.Rounded.DeleteOutline, "Delete task", tint = Muted) }
         }
@@ -386,9 +401,13 @@ private fun NoteEditor(note: NoteEntity?, dark: Boolean, onDismiss: () -> Unit,
 }
 
 @Composable
-private fun TaskEditor(dark: Boolean, onDismiss: () -> Unit, onSave: (String, Int) -> Unit) {
+private fun TaskEditor(dark: Boolean, onDismiss: () -> Unit, onSave: (String, Int, Long?, String?) -> Unit) {
     var title by remember { mutableStateOf("") }
     var priority by remember { mutableIntStateOf(2) }
+    var dueAt by remember { mutableStateOf<Long?>(null) }
+    var recurrence by remember { mutableStateOf<String?>(null) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    val dateState = rememberDatePickerState(initialSelectedDateMillis = dueAt)
     AlertDialog(onDismissRequest = onDismiss, title = { Text("New task") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -399,9 +418,29 @@ private fun TaskEditor(dark: Boolean, onDismiss: () -> Unit, onSave: (String, In
                         FilterChip(selected = priority == value, onClick = { priority = value }, label = { Text(label) })
                     }
                 }
+                OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.CalendarMonth, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(dueAt?.let { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it)) } ?: "Add due date & reminder")
+                }
+                Text("Repeat")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = recurrence == null, onClick = { recurrence = null }, label = { Text("Never") })
+                    FilterChip(selected = recurrence == "DAILY", onClick = { recurrence = "DAILY" }, label = { Text("Daily") })
+                    FilterChip(selected = recurrence == "WEEKLY", onClick = { recurrence = "WEEKLY" }, label = { Text("Weekly") })
+                }
             }
-        }, confirmButton = { TextButton(onClick = { if (title.isNotBlank()) onSave(title, priority) }) { Text("Add task") } },
+        }, confirmButton = { TextButton(onClick = { if (title.isNotBlank()) onSave(title, priority, dueAt, recurrence) }) { Text("Add task") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
+    if (showDatePicker) {
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = { dueAt = dateState.selectedDateMillis; showDatePicker = false }) { Text("Set date") }
+            },
+            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancel") } }
+        ) { DatePicker(state = dateState) }
+    }
 }
 
 
