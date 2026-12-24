@@ -309,15 +309,15 @@ fun SmartNotesApp(dao: SmartNotesDao) {
         }
     }
     if (showTaskDialog) {
-        TaskEditor(dark, onDismiss = { showTaskDialog = false }) { title, priority, dueAt, recurrence ->
+        TaskEditor(dark, onDismiss = { showTaskDialog = false }) { title, priority, urgency, importance, dueAt, recurrence ->
             scope.launch {
                 val taskId = UUID.randomUUID().toString()
                 dao.saveTask(TaskEntity(
                     id = taskId,
                     title = title,
                     priority = priority,
-                    urgency = priority,
-                    importance = priority,
+                    urgency = urgency,
+                    importance = importance,
                     dueAt = dueAt,
                     reminderAt = dueAt?.plus(9L * 60L * 60L * 1000L),
                     recurrenceRule = recurrence
@@ -490,9 +490,11 @@ private fun NoteEditor(note: NoteEntity?, dark: Boolean, onDismiss: () -> Unit,
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TaskEditor(dark: Boolean, onDismiss: () -> Unit, onSave: (String, Int, Long?, String?) -> Unit) {
+private fun TaskEditor(dark: Boolean, onDismiss: () -> Unit, onSave: (String, Int, Int, Int, Long?, String?) -> Unit) {
     var title by remember { mutableStateOf("") }
     var priority by remember { mutableIntStateOf(2) }
+    var urgency by remember { mutableIntStateOf(2) }
+    var importance by remember { mutableIntStateOf(2) }
     var dueAt by remember { mutableStateOf<Long?>(null) }
     var recurrence by remember { mutableStateOf<String?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
@@ -507,6 +509,18 @@ private fun TaskEditor(dark: Boolean, onDismiss: () -> Unit, onSave: (String, In
                         FilterChip(selected = priority == value, onClick = { priority = value }, label = { Text(label) })
                     }
                 }
+                Text("Urgency")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(1 to "Low", 2 to "Medium", 3 to "High").forEach { (value, label) ->
+                        FilterChip(selected = urgency == value, onClick = { urgency = value }, label = { Text(label) })
+                    }
+                }
+                Text("Importance")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(1 to "Low", 2 to "Medium", 3 to "High").forEach { (value, label) ->
+                        FilterChip(selected = importance == value, onClick = { importance = value }, label = { Text(label) })
+                    }
+                }
                 OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Rounded.CalendarMonth, null)
                     Spacer(Modifier.width(8.dp))
@@ -519,7 +533,7 @@ private fun TaskEditor(dark: Boolean, onDismiss: () -> Unit, onSave: (String, In
                     FilterChip(selected = recurrence == "WEEKLY", onClick = { recurrence = "WEEKLY" }, label = { Text("Weekly") })
                 }
             }
-        }, confirmButton = { TextButton(onClick = { if (title.isNotBlank()) onSave(title, priority, dueAt, recurrence) }) { Text("Add task") } },
+        }, confirmButton = { TextButton(onClick = { if (title.isNotBlank()) onSave(title, priority, urgency, importance, dueAt, recurrence) }) { Text("Add task") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
     if (showDatePicker) {
         DatePickerDialog(
