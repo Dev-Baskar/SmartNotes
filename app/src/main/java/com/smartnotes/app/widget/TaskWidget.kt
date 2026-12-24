@@ -3,6 +3,7 @@ package com.smartnotes.app.widget
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.appwidget.GlanceAppWidget
@@ -18,31 +19,36 @@ import androidx.glance.layout.padding
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
-import androidx.compose.ui.unit.dp
+import androidx.room.Room
+import com.smartnotes.app.data.SmartNotesDatabase
+import com.smartnotes.app.data.TaskEntity
 
 class TaskWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideContent {
-            TaskWidgetContent()
-        }
+        val db = Room.databaseBuilder(context, SmartNotesDatabase::class.java, "smartnotes.db").build()
+        val tasks = db.smartNotesDao().getUpcomingTasks()
+        provideContent { TaskWidgetContent(tasks) }
     }
 }
 
 @Composable
-private fun TaskWidgetContent() {
-    val textColor = ColorProvider(Color(0xFF18344C))
+private fun TaskWidgetContent(tasks: List<TaskEntity>) {
+    val ink = ColorProvider(Color(0xFF18344C))
     Column(
-        modifier = GlanceModifier
-            .fillMaxSize()
+        modifier = GlanceModifier.fillMaxSize()
             .background(ColorProvider(Color(0xFFDCEEFF)))
             .padding(14.dp),
         verticalAlignment = Alignment.Vertical.Top
     ) {
-        Text("Today's tasks", style = TextStyle(color = textColor))
+        Text("Today's tasks", style = TextStyle(color = ink))
         Spacer(GlanceModifier.height(8.dp))
-        Text("◯  Plan the day", style = TextStyle(color = textColor))
-        Text("◯  Finish one priority", style = TextStyle(color = textColor))
-        Text("◯  Review notes", style = TextStyle(color = textColor))
+        if (tasks.isEmpty()) {
+            Text("You're all caught up.", style = TextStyle(color = ink))
+        } else {
+            tasks.forEach { task ->
+                Text("◯  ${task.title.take(34)}", style = TextStyle(color = ink))
+            }
+        }
     }
 }
 
